@@ -6,6 +6,11 @@ Training used dropout 0.5, Adam, learning rate 0.00011342488040637891,
 weight decay 0.00004790869601049712, batch size 32 and 75 epochs.
 The weights are unchanged by submission packaging.
 
+> **Single-file alternative:** `report/pred.py` contains the same model with
+> `mlp_params.npz` embedded inside it, so it is one file to upload. It gives identical
+> predictions (checked on all 738 train and validation rows) and adds an optional
+> terminal question mode when run without arguments. Submit one of the two versions.
+
 ## Submit to MarkUs
 
 Upload **both files** from `MLP_training/submission/` to `project_prediction`:

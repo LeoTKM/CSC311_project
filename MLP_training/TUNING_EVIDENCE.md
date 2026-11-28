@@ -17,3 +17,11 @@ and `out/final_trainval/metrics.json` before treating the gap as resolved.
 
 This gap affects the tuning audit and final-report evidence, not the standalone
 predictor's ability to load the existing weights and reproduce archived labels.
+
+## Update: trial history added
+
+`out/optuna/trials.csv` (60 trials, all complete, none pruned) and
+`out/optuna/best_params.json` are now committed. The best trial is 19, CV accuracy
+0.9092 +/- 0.0186 and macro-F1 0.9089, and its hyperparameters match
+`config.yaml` (`final_model`) and `out/final_trainval/metrics.json`.
+The study database (`optuna.db`) stays ignored.

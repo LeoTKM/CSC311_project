@@ -1,0 +1,22 @@
+{
+  "study_name": "mlp_torch_cv_accuracy_v1",
+  "trial_number": 19,
+  "cv_accuracy": 0.9092276422764227,
+  "cv_accuracy_sd": 0.018629243527035214,
+  "cv_macro_f1": 0.9089311087541372,
+  "cv_loss": 0.30524073243141175,
+  "best_epoch": 75,
+  "hyperparameters": {
+    "hidden_layers": "128",
+    "dropout": 0.5,
+    "learning_rate": 0.00011342488040637891,
+    "batch_size": 32,
+    "optimizer": "adam",
+    "weight_decay": 4.790869601049712e-05,
+    "epochs": 75
+  },
+  "n_trials_complete": 60,
+  "n_trials_pruned": 0,
+  "protocol": "GroupKFold(5, shuffle, seed 311) on train.csv only; fold-local preprocessing",
+  "reference_sklearn_mlp_cv_accuracy": 0.9009756097560976
+}

@@ -65,8 +65,9 @@ evaluation or an opportunity to tune against test results.
 
 The saved tuning summary in `config.yaml` reports 90.92% +/- 1.86% grouped
 5-fold CV accuracy and 0.9089 macro-F1, with trial 19 selected. The original
-trial records are missing: see `TUNING_EVIDENCE.md`. These CV figures are
-recorded claims, not independently reproduced search results.
+trial records are now committed: 60 complete trials, none pruned, with trial 19
+selected. Their hyperparameters match the frozen model; see `TUNING_EVIDENCE.md`.
+The original search was audited from those records, not rerun during packaging.
 
 **Do not evaluate the submission model on val.csv and call that held-out
 validation accuracy:** these 132 rows were included in its fit. The train-only

@@ -53,7 +53,8 @@ refitting; the improved softmax reaches 91.67\% and 92.42\%, respectively.
 The MLP can combine text and structured cues, but these small differences do not
 establish why it leads or that it will generalize best. Our projected hidden-test
 accuracy is \textbf{91\%}. The submitted NumPy predictor preserves the fitted
-weights; the local test is selection-exposed because model results have been compared.
+weights. MLP selection preceded all local-test evaluations; these results did not
+inform model selection.
 
 \section{Data Exploration}
 \topic{Data and splits.}
@@ -138,7 +139,8 @@ All searches below use the canonical training split and shuffled respondent-grou
 cross-validation. Vocabularies, IDF, imputation and scaling are fitted inside each
 fitting fold. Validation predictions come from models fitted on all 606 training
 rows. Final refits learn preprocessing and weights from 738 train-plus-validation
-rows, disjoint from the 44 local-test respondents. Selection protocols differ:
+rows, disjoint from the 44 local-test respondents. The local test was not used at
+any stage of model selection. Selection protocols differ:
 MLP tuning uses five folds with seed 311, whereas the later softmax and forest
 searches use five folds for each of seeds 311, 312 and 313. These are tuning scores,
 not an independent common-fold comparison. Reusing seed 311 does not make an
@@ -235,8 +237,9 @@ evaluation. No retraining was performed during packaging or this report revision
 \begin{table}[!ht]
 \centering\small
 \caption{Validation: fit on 606 training rows. Local test: refit on 738
-train-plus-validation rows. All held-out sets have 132 rows. A dash means no
-corresponding archived test result. Different forest versions are separate candidates.}
+train-plus-validation rows. All held-out sets have 132 rows. All local-test
+evaluations followed final MLP selection; non-MLP test results are exploratory
+only. A dash means no corresponding archived test result.}
 \begin{tabular}{@{}lrrrr@{}}\toprule
 &\multicolumn{2}{c}{Validation}&\multicolumn{2}{c}{Local test}\\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
@@ -259,9 +262,11 @@ accuracy and trails the proposal forest by one response. Thus the evidence does
 not support calling it the unique validation winner or claiming selection followed
 a strict highest-validation rule. Tuning CV differs by protocol: MLP 90.92\%
 on five folds, improved softmax 90.76\% and forest v1 90.43\% on 15 folds.
-These selected scores are not an independent ranking. All three refitted families'
-local-test results have been inspected and compared; the holdout is therefore
-selection-exposed and cannot provide an untouched estimate for the chosen winner.
+These selected scores are not an independent ranking. We finalized the MLP choice
+before evaluating any model on the local test. The later softmax and forest test
+evaluations were exploratory experiments only; they did not inform model selection
+or change the submitted MLP. The test columns are retrospective comparisons,
+not the basis for the final choice.
 
 \begin{table}[!ht]
 \centering\small
@@ -281,7 +286,7 @@ largest test error cell (4 rows). Sparse cultural markers may not transfer to
 TA/instructor responses. Our single projected hidden-test accuracy is
 \textbf{91\%}: a judgment below the MLP's 92.42\% validation and 93.94\% local-test
 readings, informed also by its 90.92\% tuning CV. Each held-out set contains only
-44 respondents; model selection and population shift add uncertainty. This is
+44 respondents; sampling variability and population shift add uncertainty. This is
 not a calibrated guarantee, and no unverified seed-stability result supports it.
 
 \clearpage

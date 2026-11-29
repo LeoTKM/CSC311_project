@@ -8,8 +8,10 @@ requirement for the single-file submission.
 
 The report distinguishes baseline/improved softmax and all documented forest
 variants. The MLP is retained as the submitted model, not described as the unique
-validation winner. Local-test results have been compared across models and are
-selection-exposed. CV protocols differ and their selected scores are not an
+validation winner. As clarified by the team, the MLP choice was finalized before
+any local-test evaluation. The local test was not used at any stage of model
+selection; later tests of softmax and forest were exploratory only and did not
+change the submitted MLP. CV protocols differ and their selected scores are not an
 independent ranking. The 91% forecast is a judgment, not a guarantee.
 
 ## Evidence for reported numbers

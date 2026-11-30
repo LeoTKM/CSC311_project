@@ -1,0 +1,325 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,booktabs,graphicx,amsmath,multirow}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.5em,topsep=2pt}
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort]{natbib}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{CSC311 Project Report}
+\rhead{Group 61936}
+\cfoot{\thepage}
+\newcommand{\topic}[1]{\textbf{#1}\quad}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}\pagenumbering{gobble}
+\centering
+\vspace*{1.2in}
+{\Large CSC311: Introduction to Machine Learning\par}
+\vspace{0.4in}
+{\huge\bfseries Project Report\par}
+\vspace{0.25in}
+{\Large Soccer, Baseball or Basketball?\par}
+\vspace{0.8in}
+{\large Submitted by\par}
+\vspace{0.15in}
+{\large Group 61936\par}
+\vspace{0.1in}
+{\large Eric Lin, Wuqingyi Wang, Qiyu Wang, Wenchu Yang\par}
+\vfill
+{\large University of Toronto\par}
+{\large Fall 2026\par}
+\vspace*{0.6in}
+\end{titlepage}
+\pagenumbering{arabic}
+
+
+\section{Executive Summary}
+We compared softmax regression, random forests and a multilayer perceptron (MLP)
+for predicting Soccer, Baseball or Basketball from survey responses. We submit a
+208-input, 128-unit ReLU MLP, fitted on 738 training and validation responses.
+It reaches 92.42\% on validation before refitting and 93.94\% on local test after
+refitting; the improved softmax reaches 91.67\% and 92.42\%, respectively.
+The MLP can combine text and structured cues, but these small differences do not
+establish why it leads or that it will generalize best. Our projected hidden-test
+accuracy is \textbf{91\%}. The submitted NumPy predictor preserves the fitted
+weights. MLP selection preceded all local-test evaluations; these results did not
+inform model selection.
+
+\section{Data Exploration}
+\topic{Data and splits.}
+The 870 responses come from 290 people, each answering once per sport. Q1 is a
+numeric ease rating (0--10); Q2--Q4 are five-level agreement items; Q5--Q7 are
+multi-select venue, season and music questions; Q8--Q11 are food, colour, song and
+feeling associations; Q12 is a free-text price. The canonical seed-311 split has
+606/132/132 rows from 202/44/44 respondents. IDs are excluded from inputs and used
+to keep each person's three answers together. Each split is exactly class-balanced.
+The exploration summarized here uses training rows. Preprocessing is fitted on
+training respondents within each experiment, then frozen for its held-out rows.
+
+\topic{Distributions and useful signals.}
+Baseball's mean ease is 4.01, versus 6.21 for Soccer and 6.06 for Basketball. Its strategy and
+injury means are 3.41 and 2.90, versus about 3.9 and 3.8. Soccer's individual-brilliance
+mean is 2.93 versus 3.6--3.8. For Q2--Q4, within-class standard deviations near 1
+make these imperfect individual predictors. Absolute Spearman correlations among Q1--Q4 are
+at most 0.34; this does not establish an absence of other redundancy.
+Figure~\ref{fig:overview} shows stronger class differences in venue and music.
+For text, \emph{green} occurs in 99 of 202 Soccer colour answers and no Basketball
+answer; \emph{waka} occurs in 89 Soccer song answers and neither other class.
+These sparse cues motivate additive text models, while multi-select interactions
+motivate trees and an MLP. Their cultural specificity is also a generalization risk.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.86\linewidth]{figures/categorical_overview.png}
+\caption{Training distributions of Q2--Q7. Green: Soccer; blue: Baseball;
+orange: Basketball. Venue and music show stronger separation than the Likert items.}
+\label{fig:overview}
+\end{figure}
+
+\topic{Missingness and outliers.}
+Blank strings and markers such as \texttt{n/a}, \texttt{-} and \texttt{[]} are
+normalized as missing. Seven training responses are blank throughout; they are
+retained and imputed. Unknown structured answers are treated as missing.
+Q1--Q4 use training medians, multi-hot columns training modes; structured questions
+and text fields receive missing flags. Song missingness is higher for Basketball
+and Baseball than Soccer, so its flag may carry information.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Training percentages missing or unusable (606 responses).}
+\begin{tabular}{@{}lrrrrrrrrrrrr@{}}\toprule
+&Q1&Q2&Q3&Q4&Q5&Q6&Q7&Q8&Q9&Q10&Q11&Q12\\\midrule
+All&1.2&1.3&1.2&1.3&1.2&1.2&1.2&2.0&1.2&5.3&1.2&9.9\\
+\bottomrule\end{tabular}
+\end{table}
+
+The 546 parsed payment values have median 100, mean 276 and maximum 10{,}000.
+The parser accepts single amounts, range midpoints and suffixes such as ``1k'',
+retains zeros, and assumes one currency. Ambiguous amounts are unavailable.
+We retain extreme values rather than assume they are errors, impute unavailable
+amounts with the fitted training mean, add a flag, and apply $\log(1+x)$.
+
+\topic{Encoding.}
+Q1 is divided by 10; Q2--Q4 map ordered responses to 0, 0.25, 0.5, 0.75 and 1.
+This uses one feature per item but assumes equal spacing. Q5--Q7 use 21 multi-hot
+indicators because selections are unordered and multiple choices are allowed.
+The baseline and MLP use separate TF-IDF blocks capped at 50/20/50/50 terms for
+food/colour/song/feeling: lowercase A--Z tokens of at least two letters,
+\texttt{min\_df=2}, sublinear term frequency, smoothed IDF and L2 normalization.
+Term frequency is $1+\log c$ for count $c>0$, and IDF is
+$1+\log((1+N)/(1+\mathrm{df}))$, computed from fitting rows only. Unseen words
+contribute zero; missing text gives a zero block and a flag. The resulting 208
+features are numerous relative to 606 training rows, motivating regularization.
+MLP and softmax standardize Q1--Q4 and log-payment using fitted means and standard
+deviations; forest inputs are unscaled. The improved softmax uses the additional
+text representation described below.
+
+\clearpage
+\section{Methodology}
+\topic{Families and validation.}
+Softmax regression is a regularized linear model suited to adding sparse word
+evidence. Random forests learn thresholds and interactions among survey features
+\cite{pedregosa2011sklearn,breiman2001random}. The MLP learns nonlinear combinations
+of these cues, with dropout and weight decay to limit overfitting. We used small
+models because there are only 202 training respondents and the submission must
+support inference without ML libraries or network access.
+
+All searches below use the canonical training split and shuffled respondent-grouped
+cross-validation. Vocabularies, IDF, imputation and scaling are fitted inside each
+fitting fold. Validation predictions come from models fitted on all 606 training
+rows. Final refits learn preprocessing and weights from 738 train-plus-validation
+rows, disjoint from the 44 local-test respondents. The local test was not used at
+any stage of model selection. Selection protocols differ:
+MLP tuning uses five folds with seed 311, whereas the later softmax and forest
+searches use five folds for each of seeds 311, 312 and 313. These are tuning scores,
+not an independent common-fold comparison. Reusing seed 311 does not make an
+MLP evaluation fresh, nor does rescoring a forest on its search folds.
+
+\topic{Softmax.}
+The proposal baseline selected $C=1$ from
+$\{0.001,0.01,0.1,1,10,100\}$ on five grouped folds. The later pipeline evaluates
+60 candidates (900 fits) on 15 grouped folds: six $C$ values
+$\{0.03,0.1,0.3,1,3,10\}$ across staged text designs. It compares larger word
+vocabularies, normalization, within-word 3--5-character n-grams, block weights,
+a fixed colour lexicon, coverage flags and field removal. It uses L-BFGS,
+multinomial cross-entropy, L2 regularization, tolerance $10^{-4}$ and up to 2000
+iterations (10000 on convergence retry). The selected $C=0.3$ model has 790 features,
+normalized word and character TF-IDF and a 17-colour lexicon. Its training-only
+fit converged in 34 iterations without retry.
+
+A separate nested evaluation repeats selection inside each of five outer grouped
+folds (seed 811), using four inner folds (seed 311). It estimates the inner-search
+procedure, which uses fewer folds than the final search: 90.43\% pooled accuracy
+versus 89.27\% for fixed baseline $C=1$. The paired respondent-bootstrap interval
+for the difference is $[-0.50,2.97]$ percentage points; it does not establish a
+reliable improvement and omits refitting uncertainty.
+
+\topic{Forest.}
+The v1 forest has 300 bootstrap trees, Gini splits and seed 311. Its grid crosses
+depth $\{4,6,8,12,16,\infty\}$, minimum leaf size $\{1,2,3,5,8\}$ and
+features-per-split $\{\sqrt d,\log_2 d,0.3,0.5,1.0\}$: 150 configurations and
+2250 fits. The implemented one-standard-error rule selects the simplest point
+within SD$/\sqrt{15}$ of the best: depth 6, leaf size 3 and $\log_2 d$ (7 of 208).
+The selected configuration has 90.43\% tuning CV accuracy and 92.60\% in-fold
+training accuracy, versus about 90.82\% and 99.34\% for the unlimited-depth best
+point. The trade-off supports regularization, but repeated folds overlap, so the
+rule's standard error is a heuristic rather than a formal independent-sample interval.
+No out-of-bag evaluation is used because row bootstrap samples do not preserve
+respondent separation. Alternative v2/v3 text encodings and the proposal forest
+are reported separately in Results rather than conflated with v1.
+
+\topic{MLP training and tuning.}
+An initial scikit-learn search considered one hidden layer with 16/32/64 units and
+$\alpha\in\{0.01,0.1,1,10\}$ using L-BFGS; it selected 16 units and $\alpha=10$.
+The later PyTorch model uses Optuna's TPE sampler (seed 311) and a median pruner
+\cite{paszke2019pytorch,akiba2019optuna,bergstra2011tpe}. The saved history has
+60 completed trials and zero pruned trials. Each trial trains each fold for 300
+epochs; the epoch with highest mean held-out accuracy (then lower loss) is selected.
+Validation is not used for early stopping.
+
+\clearpage
+\begin{table}[!ht]
+\centering\small
+\caption{Documented MLP search and selected configuration (trial 19).}
+\begin{tabular}{@{}p{0.20\linewidth}p{0.49\linewidth}p{0.23\linewidth}@{}}\toprule
+Parameter & Search & Selected\\\midrule
+Hidden widths & 16; 32; 64; 128; 32--16; 64--32; 128--64; 64--32--16; 128--64--32 & 128\\
+Dropout & 0--0.5 in steps of 0.1 & 0.5\\
+Learning rate & $10^{-4}$--$10^{-2}$, log scale & $1.13\times10^{-4}$\\
+Weight decay & $10^{-5}$--$10^{-1}$, log scale & $4.79\times10^{-5}$\\
+Optimizer / batch & Adam or AdamW; 32, 64 or 128 & Adam / 32\\
+Epochs & 1--300, selected from CV curves & 75\\\bottomrule
+\end{tabular}
+\end{table}
+
+The selected model has one 128-unit ReLU layer, dropout 0.5 during training,
+and three output scores. Adam uses a constant learning rate, reshuffled
+mini-batches and seed 311; cross-entropy operates on logits, with softmax at
+inference \cite{kingma2015adam,srivastava2014dropout}. The 60 trial scores range
+from 89.43\% to 90.92\%; the top ten range from 90.76\% to 90.92\%.
+These joint hyperparameter trials do not isolate the effect of width or dropout.
+Selected width and dropout are at search boundaries and learning rate near one;
+we have no retained boundary-extension results and make no claim of a global optimum.
+The selected configuration and 75 epochs match the saved train-plus-validation model.
+
+\topic{Metrics and evidence limits.}
+Accuracy is primary because classes are balanced and the course evaluates accuracy.
+Macro-F1 averages class F1 scores equally; per-class recall and confusion matrices
+show where mistakes concentrate. The small held-out samples make differences of
+one or two responses inconclusive. We do not report unarchived ten-seed stability,
+boundary extensions or detailed cross-model error-overlap statistics.
+An exploratory stacking script reused base predictions whose generating models
+had seen the stacker's held-out respondents. Its scores are excluded; valid
+stacking evaluation would require nested grouped cross-fitting. No ensemble claim
+supports the final choice.
+
+\topic{Submission implementation.}
+The single-file \texttt{pred.py} embeds the NumPy parameter archive and implements
+preprocessing and the MLP forward pass using standard libraries, NumPy and pandas.
+Dropout is disabled. The embedded weights exactly match the reviewed refit, and
+the single-file and two-file predictors agree on all 870 released rows.
+Replay of archived predictions verifies the export, not an additional independent
+evaluation. No retraining was performed during packaging or this report revision.
+
+\clearpage
+\section{Results}
+\begin{table}[!ht]
+\centering\small
+\caption{Validation: fit on 606 training rows. Local test: refit on 738
+train-plus-validation rows. All held-out sets have 132 rows. All local-test
+evaluations followed final MLP selection; non-MLP test results are exploratory
+only. A dash means no corresponding archived test result.}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+&\multicolumn{2}{c}{Validation}&\multicolumn{2}{c}{Local test}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Model & Accuracy (\%) & Macro-F1 & Accuracy (\%) & Macro-F1\\\midrule
+Softmax baseline, $C=1$ &90.91&0.9089&--&--\\
+Softmax improved, $C=0.3$ &91.67&0.9161&92.42&0.9246\\
+Forest proposal &93.18&0.9317&--&--\\
+Forest v1 &90.91&0.9088&90.15&0.9022\\
+Forest v2 &92.42&0.9238&--&--\\
+Forest v3 &90.91&0.9083&--&--\\
+\textbf{MLP (submitted)} &92.42&0.9238&93.94&0.9396\\\bottomrule
+\end{tabular}
+\end{table}
+
+\topic{Comparison and final choice.}
+We retain the MLP as the final submission: its validation performance is competitive
+and its verified export is compact and fast. It leads improved softmax by one
+validation response and two test responses. It ties forest v2 in validation
+accuracy and trails the proposal forest by one response. Thus the evidence does
+not support calling it the unique validation winner or claiming selection followed
+a strict highest-validation rule. Tuning CV differs by protocol: MLP 90.92\%
+on five folds, improved softmax 90.76\% and forest v1 90.43\% on 15 folds.
+These selected scores are not an independent ranking. We finalized the MLP choice
+before evaluating any model on the local test. The later softmax and forest test
+evaluations were exploratory experiments only; they did not inform model selection
+or change the submitted MLP. The test columns are retrospective comparisons,
+not the basis for the final choice.
+
+\begin{table}[!ht]
+\centering\small
+\caption{MLP confusion matrices. Rows are true classes; columns are predictions.}
+\begin{tabular}{@{}lrrr@{\hspace{1.8em}}lrrr@{}}\toprule
+\multicolumn{4}{c}{Validation (train-only fit)}&\multicolumn{4}{c}{Local test (refit)}\\
+&Soc.&Base.&Bask.&&Soc.&Base.&Bask.\\\midrule
+Soccer&38&3&3&Soccer&43&1&0\\
+Baseball&1&41&2&Baseball&4&39&1\\
+Basketball&1&0&43&Basketball&2&0&42\\\bottomrule
+\end{tabular}
+\end{table}
+
+\topic{Errors and forecast.}
+Soccer has the lowest validation recall (38/44); Baseball called Soccer is the
+largest test error cell (4 rows). Sparse cultural markers may not transfer to
+TA/instructor responses. Our single projected hidden-test accuracy is
+\textbf{91\%}: a judgment below the MLP's 92.42\% validation and 93.94\% local-test
+readings, informed also by its 90.92\% tuning CV. Each held-out set contains only
+44 respondents; sampling variability and population shift add uncertainty. This is
+not a calibrated guarantee, and no unverified seed-stability result supports it.
+
+\clearpage
+% ------------------------------------------------------------------ 5
+\section{Contributions and Learning}
+\begin{itemize}
+\item \textbf{Eric Lin:} Trained and tuned the random forest, including the
+150-configuration grid on 15 grouped folds, the one-standard-error selection and the
+alternative text encodings. The main lesson was that a forest fitting its training
+folds almost perfectly was no better on held-out data, so the simplest model within
+one standard error was the right choice.
+\item \textbf{Wuqingyi Wang:} Trained and tuned softmax regression, comparing regularization and text
+representations with grouped and nested cross-validation. The main lesson was that
+the gap between training and cross-validated accuracy is the clearest sign of
+overfitting, and that a linear model is a strong baseline on sparse text features.
+\item \textbf{Qiyu Wang:} Trained and tuned the MLP in PyTorch with Optuna and wrote
+the NumPy prediction script. The main lesson was that a score measured on the same
+folds used for tuning is optimistic, so tuning scores need to be distinguished from independent evaluation.
+\item \textbf{Wenchu Yang:} Wrote the project proposal and checked the pipeline and
+the report for consistency. The main lesson was that a strong model score is only part of a reliable submission: the prediction script must reproduce the trained model’s outputs, and every reported result must be supported by saved evidence.
+\end{itemize}
+
+\topic{AI-use acknowledgement.}
+We used ChatGPT/Codex to assist with code review and debugging, prediction-script
+packaging and verification, checking reported numbers against saved results,
+editing the report, and preparing submission files. AI assistance also helped
+identify limitations in our evaluation procedure and remove unsupported claims.
+The team is responsible for the submitted code, results, and conclusions.
+
+% ------------------------------------------------------------------ 6
+\section{References}
+\renewcommand{\refname}{\vspace{-2.5em}}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
